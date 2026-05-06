@@ -1,0 +1,1166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>HapticPlay</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;500;700&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #1a1a25;
+    --border: rgba(255,255,255,0.08);
+    --accent: #7c5cfc;
+    --accent2: #fc5c7d;
+    --accent3: #5cfc9e;
+    --text: #f0eeff;
+    --muted: rgba(240,238,255,0.45);
+    --mono: 'Space Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+    overscroll-behavior: none;
+  }
+
+  /* ───── HEADER ───── */
+  header {
+    position: fixed; top:0; left:0; right:0; z-index:100;
+    background: rgba(10,10,15,0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    height: 56px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 16px;
+  }
+  .logo {
+    font-family: var(--mono);
+    font-size: 17px;
+    font-weight: 700;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: -0.5px;
+  }
+  .burger {
+    width: 40px; height: 40px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+    cursor: pointer; border-radius: 10px;
+    transition: background 0.15s;
+    border: none; background: transparent;
+  }
+  .burger:active { background: var(--surface2); }
+  .burger span {
+    display: block; width: 22px; height: 2px;
+    background: var(--text); border-radius: 2px;
+    transition: transform 0.25s, opacity 0.25s;
+    transform-origin: center;
+  }
+  .burger.open span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+  .burger.open span:nth-child(2) { opacity: 0; transform: scaleX(0); }
+  .burger.open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+  .score-display {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--accent3);
+    min-width: 60px;
+    text-align: center;
+  }
+
+  /* ───── DRAWER MENU ───── */
+  .overlay {
+    position: fixed; inset: 0; z-index: 90;
+    background: rgba(0,0,0,0.6);
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.25s;
+  }
+  .overlay.open { opacity: 1; pointer-events: all; }
+
+  .drawer {
+    position: fixed; top: 0; right: -300px; bottom: 0; z-index: 95;
+    width: 280px;
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    transition: right 0.3s cubic-bezier(0.4,0,0.2,1);
+    padding-top: 72px;
+    display: flex; flex-direction: column;
+  }
+  .drawer.open { right: 0; }
+
+  .drawer-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 0 20px 12px;
+  }
+
+  .menu-item {
+    display: flex; align-items: center; gap: 14px;
+    padding: 14px 20px;
+    cursor: pointer;
+    border-left: 3px solid transparent;
+    transition: all 0.15s;
+    position: relative;
+  }
+  .menu-item:active { background: var(--surface2); }
+  .menu-item.active {
+    border-left-color: var(--accent);
+    background: rgba(124,92,252,0.08);
+  }
+  .menu-icon {
+    width: 38px; height: 38px;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+  .menu-item:nth-child(1) .menu-icon { background: rgba(124,92,252,0.15); }
+  .menu-item:nth-child(2) .menu-icon { background: rgba(252,92,125,0.15); }
+  .menu-item:nth-child(3) .menu-icon { background: rgba(92,252,158,0.15); }
+  .menu-item:nth-child(4) .menu-icon { background: rgba(252,200,92,0.15); }
+
+  .menu-text { flex: 1; }
+  .menu-name { font-size: 15px; font-weight: 500; }
+  .menu-desc { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .menu-badge {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 20px;
+    background: rgba(124,92,252,0.2);
+    color: var(--accent);
+  }
+
+  .haptic-badge { background: rgba(252,92,125,0.2); color: var(--accent2); }
+
+  .drawer-footer {
+    margin-top: auto;
+    padding: 16px 20px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  /* ───── MAIN CONTENT ───── */
+  main {
+    padding-top: 56px;
+    min-height: 100vh;
+  }
+
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  /* ───── HOME SCREEN ───── */
+  .home-hero {
+    padding: 32px 20px 24px;
+    text-align: center;
+  }
+  .home-hero h1 {
+    font-family: var(--mono);
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.2;
+    background: linear-gradient(135deg, var(--accent), var(--accent2), var(--accent3));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 8px;
+  }
+  .home-hero p { font-size: 14px; color: var(--muted); line-height: 1.6; }
+
+  .game-cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    padding: 4px 16px 24px;
+  }
+  .game-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 18px 14px;
+    cursor: pointer;
+    transition: transform 0.15s, border-color 0.15s;
+    position: relative;
+    overflow: hidden;
+  }
+  .game-card::before {
+    content: '';
+    position: absolute; inset: 0;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .game-card:nth-child(1)::before { background: radial-gradient(circle at 0% 0%, rgba(124,92,252,0.15), transparent 60%); }
+  .game-card:nth-child(2)::before { background: radial-gradient(circle at 100% 0%, rgba(252,92,125,0.15), transparent 60%); }
+  .game-card:nth-child(3)::before { background: radial-gradient(circle at 0% 100%, rgba(92,252,158,0.15), transparent 60%); }
+  .game-card:nth-child(4)::before { background: radial-gradient(circle at 100% 100%, rgba(252,200,92,0.15), transparent 60%); }
+  .game-card:active { transform: scale(0.97); }
+  .game-card:active::before { opacity: 1; }
+  .card-emoji { font-size: 32px; margin-bottom: 10px; display: block; }
+  .card-name { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+  .card-desc { font-size: 11px; color: var(--muted); line-height: 1.4; }
+  .card-haptic {
+    display: inline-block;
+    margin-top: 8px;
+    font-size: 9px;
+    font-family: var(--mono);
+    color: var(--accent2);
+    background: rgba(252,92,125,0.1);
+    padding: 2px 6px;
+    border-radius: 4px;
+    letter-spacing: 1px;
+  }
+
+  /* ───── GAME SCREENS ───── */
+  .game-screen {
+    display: flex; flex-direction: column;
+    height: calc(100vh - 56px);
+  }
+  .game-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .game-title { font-family: var(--mono); font-size: 14px; font-weight: 700; }
+  .game-score { font-family: var(--mono); font-size: 14px; color: var(--accent3); }
+  .btn-restart {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 6px 14px;
+    border-radius: 8px;
+    font-family: var(--mono);
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .btn-restart:active { background: var(--accent); }
+
+  /* canvas wrapper */
+  .canvas-wrap {
+    flex: 1;
+    display: flex; align-items: center; justify-content: center;
+    padding: 8px;
+    position: relative;
+  }
+  canvas { border-radius: 12px; display: block; touch-action: none; }
+
+  .d-pad {
+    display: grid;
+    grid-template-columns: repeat(3, 52px);
+    grid-template-rows: repeat(3, 52px);
+    gap: 4px;
+    padding: 8px 16px 12px;
+    justify-content: center;
+  }
+  .d-btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-size: 18px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.1s, transform 0.1s;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .d-btn:active { background: var(--accent); transform: scale(0.93); }
+  .d-btn.empty { background: transparent; border-color: transparent; pointer-events: none; }
+
+  /* ───── 2048 ───── */
+  #grid-2048 {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    background: var(--surface2);
+    border-radius: 12px;
+    padding: 8px;
+    width: 100%;
+    max-width: 340px;
+  }
+  .tile {
+    aspect-ratio: 1;
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono);
+    font-weight: 700;
+    font-size: 18px;
+    transition: transform 0.1s;
+  }
+
+  /* ───── HAPTIC DRUMS ───── */
+  .drums-wrap {
+    flex: 1;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 12px;
+    padding: 12px;
+  }
+  .drum-row {
+    display: flex; gap: 10px;
+  }
+  .drum-pad {
+    width: 80px; height: 80px;
+    border-radius: 50%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: pointer;
+    font-size: 22px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    border: 2px solid transparent;
+    transition: transform 0.08s, opacity 0.08s;
+    user-select: none;
+    -webkit-user-select: none;
+    position: relative;
+    overflow: hidden;
+  }
+  .drum-pad::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: rgba(255,255,255,0.2);
+    border-radius: 50%;
+    opacity: 0;
+    transform: scale(0);
+    transition: all 0.3s;
+  }
+  .drum-pad.hit::after { opacity: 1; transform: scale(1.5); }
+  .drum-pad:active { transform: scale(0.91); }
+  .drum-icon { font-size: 24px; margin-bottom: 2px; }
+
+  .drum-kick { background: rgba(124,92,252,0.25); border-color: rgba(124,92,252,0.5); color: var(--accent); }
+  .drum-snare { background: rgba(252,92,125,0.25); border-color: rgba(252,92,125,0.5); color: var(--accent2); }
+  .drum-hihat { background: rgba(92,252,158,0.25); border-color: rgba(92,252,158,0.5); color: var(--accent3); }
+  .drum-clap { background: rgba(252,200,92,0.25); border-color: rgba(252,200,92,0.5); color: #fcc85c; }
+  .drum-crash { background: rgba(92,186,252,0.25); border-color: rgba(92,186,252,0.5); color: #5cbafc; }
+  .drum-tom { background: rgba(252,150,92,0.25); border-color: rgba(252,150,92,0.5); color: #fc966a; }
+
+  .drums-bpm {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 20px;
+    background: var(--surface2);
+    border-radius: 10px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    width: 100%;
+    max-width: 340px;
+  }
+  .bpm-val { font-size: 18px; font-weight: 700; color: var(--text); }
+  .bpm-label { flex: 1; }
+  .bpm-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    font-size: 18px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .bpm-btn:active { background: var(--accent); }
+
+  /* ───── GAME OVER ───── */
+  .game-over-overlay {
+    position: absolute; inset: 0;
+    background: rgba(10,10,15,0.85);
+    backdrop-filter: blur(6px);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 12px;
+    border-radius: 12px;
+    z-index: 10;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.3s;
+  }
+  .game-over-overlay.show { opacity: 1; pointer-events: all; }
+  .go-title { font-family: var(--mono); font-size: 22px; font-weight: 700; color: var(--accent2); }
+  .go-score { font-family: var(--mono); font-size: 14px; color: var(--muted); }
+  .go-btn {
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 12px 28px;
+    border-radius: 10px;
+    font-family: var(--mono);
+    font-size: 14px;
+    cursor: pointer;
+    margin-top: 8px;
+  }
+
+  /* ───── FLAPPY CONTROLS ───── */
+  .flappy-tap-area {
+    flex: 1;
+    display: flex; align-items: center; justify-content: center;
+    flex-direction: column;
+    gap: 8px;
+    cursor: pointer;
+    position: relative;
+  }
+  .tap-hint {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  /* ───── ANIMATIONS ───── */
+  @keyframes pulse-ring {
+    0% { box-shadow: 0 0 0 0 rgba(124,92,252,0.4); }
+    70% { box-shadow: 0 0 0 12px rgba(124,92,252,0); }
+    100% { box-shadow: 0 0 0 0 rgba(124,92,252,0); }
+  }
+  .pulsing { animation: pulse-ring 0.6s ease-out; }
+
+  @keyframes slide-in {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .game-card { animation: slide-in 0.3s ease both; }
+  .game-card:nth-child(1) { animation-delay: 0.05s; }
+  .game-card:nth-child(2) { animation-delay: 0.1s; }
+  .game-card:nth-child(3) { animation-delay: 0.15s; }
+  .game-card:nth-child(4) { animation-delay: 0.2s; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">HapticPlay</div>
+  <div class="score-display" id="headerScore"></div>
+  <button class="burger" id="burgerBtn" aria-label="Menu">
+    <span></span><span></span><span></span>
+  </button>
+</header>
+
+<!-- OVERLAY -->
+<div class="overlay" id="overlay"></div>
+
+<!-- DRAWER -->
+<div class="drawer" id="drawer">
+  <div class="drawer-title">Games</div>
+  <div class="menu-item active" data-game="home">
+    <div class="menu-icon">🏠</div>
+    <div class="menu-text">
+      <div class="menu-name">Home</div>
+      <div class="menu-desc">Game hub</div>
+    </div>
+  </div>
+  <div class="menu-item" data-game="snake">
+    <div class="menu-icon">🐍</div>
+    <div class="menu-text">
+      <div class="menu-name">Snake</div>
+      <div class="menu-desc">Classic arcade</div>
+    </div>
+    <span class="menu-badge">HAPTIC</span>
+  </div>
+  <div class="menu-item" data-game="game2048">
+    <div class="menu-icon">🔢</div>
+    <div class="menu-text">
+      <div class="menu-name">2048</div>
+      <div class="menu-desc">Merge tiles</div>
+    </div>
+    <span class="menu-badge">HAPTIC</span>
+  </div>
+  <div class="menu-item" data-game="flappy">
+    <div class="menu-icon">🐦</div>
+    <div class="menu-text">
+      <div class="menu-name">Flappy Bird</div>
+      <div class="menu-desc">Tap to fly</div>
+    </div>
+    <span class="menu-badge">HAPTIC</span>
+  </div>
+  <div class="menu-item" data-game="drums">
+    <div class="menu-icon">🥁</div>
+    <div class="menu-text">
+      <div class="menu-name">Haptic Drums</div>
+      <div class="menu-desc">Feel the beat</div>
+    </div>
+    <span class="menu-badge haptic-badge">NEW</span>
+  </div>
+  <div class="drawer-footer">Haptic feedback powered by<br>web-haptics · vibration API</div>
+</div>
+
+<!-- MAIN -->
+<main>
+
+  <!-- HOME SCREEN -->
+  <div class="screen active" id="screen-home">
+    <div class="home-hero">
+      <h1>HapticPlay</h1>
+      <p>Lite games with real haptic feedback.<br>Feel every move, tap, and collision.</p>
+    </div>
+    <div class="game-cards">
+      <div class="game-card" data-game="snake">
+        <span class="card-emoji">🐍</span>
+        <div class="card-name">Snake</div>
+        <div class="card-desc">Eat, grow, survive</div>
+        <span class="card-haptic">HAPTIC</span>
+      </div>
+      <div class="game-card" data-game="game2048">
+        <span class="card-emoji">🔢</span>
+        <div class="card-name">2048</div>
+        <div class="card-desc">Merge to win</div>
+        <span class="card-haptic">HAPTIC</span>
+      </div>
+      <div class="game-card" data-game="flappy">
+        <span class="card-emoji">🐦</span>
+        <div class="card-name">Flappy Bird</div>
+        <div class="card-desc">Tap & fly</div>
+        <span class="card-haptic">HAPTIC</span>
+      </div>
+      <div class="game-card" data-game="drums">
+        <span class="card-emoji">🥁</span>
+        <div class="card-name">Haptic Drums</div>
+        <div class="card-desc">Beat the pads</div>
+        <span class="card-haptic">NEW</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- SNAKE SCREEN -->
+  <div class="screen" id="screen-snake">
+    <div class="game-screen">
+      <div class="game-header">
+        <div class="game-title">🐍 SNAKE</div>
+        <div class="game-score" id="snakeScore">0</div>
+        <button class="btn-restart" id="snakeRestart">↺ RESTART</button>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="snakeCanvas"></canvas>
+        <div class="game-over-overlay" id="snakeGameOver">
+          <div class="go-title">GAME OVER</div>
+          <div class="go-score" id="snakeGoScore"></div>
+          <button class="go-btn" id="snakeGoBtn">PLAY AGAIN</button>
+        </div>
+      </div>
+      <div class="d-pad">
+        <div class="d-btn empty"></div>
+        <div class="d-btn" id="dUp">▲</div>
+        <div class="d-btn empty"></div>
+        <div class="d-btn" id="dLeft">◀</div>
+        <div class="d-btn empty"></div>
+        <div class="d-btn" id="dRight">▶</div>
+        <div class="d-btn empty"></div>
+        <div class="d-btn" id="dDown">▼</div>
+        <div class="d-btn empty"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2048 SCREEN -->
+  <div class="screen" id="screen-game2048">
+    <div class="game-screen">
+      <div class="game-header">
+        <div class="game-title">🔢 2048</div>
+        <div class="game-score" id="score2048">0</div>
+        <button class="btn-restart" id="restart2048">↺ RESTART</button>
+      </div>
+      <div class="canvas-wrap" style="flex-direction:column;gap:12px;">
+        <div id="grid-2048"></div>
+        <div class="game-over-overlay" id="g2048GameOver">
+          <div class="go-title" id="g2048GoTitle">GAME OVER</div>
+          <div class="go-score" id="g2048GoScore"></div>
+          <button class="go-btn" id="g2048GoBtn">PLAY AGAIN</button>
+        </div>
+      </div>
+      <div class="d-pad">
+        <div class="d-btn empty"></div>
+        <div class="d-btn" id="d2Up">▲</div>
+        <div class="d-btn empty"></div>
+        <div class="d-btn" id="d2Left">◀</div>
+        <div class="d-btn empty"></div>
+        <div class="d-btn" id="d2Right">▶</div>
+        <div class="d-btn empty"></div>
+        <div class="d-btn" id="d2Down">▼</div>
+        <div class="d-btn empty"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FLAPPY SCREEN -->
+  <div class="screen" id="screen-flappy">
+    <div class="game-screen">
+      <div class="game-header">
+        <div class="game-title">🐦 FLAPPY</div>
+        <div class="game-score" id="flappyScore">0</div>
+        <button class="btn-restart" id="flappyRestart">↺ RESTART</button>
+      </div>
+      <div class="canvas-wrap" id="flappyTap">
+        <canvas id="flappyCanvas"></canvas>
+        <div class="game-over-overlay" id="flappyGameOver">
+          <div class="go-title">GAME OVER</div>
+          <div class="go-score" id="flappyGoScore"></div>
+          <button class="go-btn" id="flappyGoBtn">PLAY AGAIN</button>
+        </div>
+        <div class="tap-hint" id="flappyHint">TAP TO START</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DRUMS SCREEN -->
+  <div class="screen" id="screen-drums">
+    <div class="game-screen">
+      <div class="game-header">
+        <div class="game-title">🥁 HAPTIC DRUMS</div>
+        <div class="game-score" id="drumsHits">0 hits</div>
+      </div>
+      <div class="drums-wrap">
+        <div class="drum-row">
+          <div class="drum-pad drum-crash" data-pattern="crash" data-vib="200">
+            <span class="drum-icon">💥</span>CRASH
+          </div>
+          <div class="drum-pad drum-hihat" data-pattern="hihat" data-vib="30">
+            <span class="drum-icon">🔔</span>HI-HAT
+          </div>
+          <div class="drum-pad drum-tom" data-pattern="tom" data-vib="80">
+            <span class="drum-icon">🎵</span>TOM
+          </div>
+        </div>
+        <div class="drum-row">
+          <div class="drum-pad drum-kick" data-pattern="kick" data-vib="150,50,100">
+            <span class="drum-icon">🟣</span>KICK
+          </div>
+          <div class="drum-pad drum-snare" data-pattern="snare" data-vib="60,20,60">
+            <span class="drum-icon">🔴</span>SNARE
+          </div>
+          <div class="drum-pad drum-clap" data-pattern="clap" data-vib="40,10,40,10,40">
+            <span class="drum-icon">👏</span>CLAP
+          </div>
+        </div>
+        <div class="drums-bpm">
+          <div class="bpm-label">BPM</div>
+          <div class="bpm-val" id="bpmVal">120</div>
+          <button class="bpm-btn" id="bpmDown">−</button>
+          <button class="bpm-btn" id="bpmUp">+</button>
+        </div>
+        <div style="font-size:12px;color:var(--muted);text-align:center;padding:0 20px;line-height:1.5">
+          Each pad fires a unique haptic pattern.<br>Best felt with phone sound on silent.
+        </div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+// ──────────────────────────────────────────────
+// HAPTIC ENGINE (Web Vibration API)
+// ──────────────────────────────────────────────
+const Haptic = {
+  isSupported: 'vibrate' in navigator,
+  trigger(pattern) {
+    if (!this.isSupported) return;
+    try { navigator.vibrate(pattern); } catch(e){}
+  },
+  light()     { this.trigger(30); },
+  medium()    { this.trigger(60); },
+  heavy()     { this.trigger(120); },
+  success()   { this.trigger([50,30,80]); },
+  error()     { this.trigger([100,50,100,50,100]); },
+  warning()   { this.trigger([80,40,80]); },
+  selection() { this.trigger(15); },
+  rigid()     { this.trigger([5,5,5]); },
+  eat()       { this.trigger([40,20,60]); },
+  merge()     { this.trigger([30,15,50,15,70]); },
+  flap()      { this.trigger(20); },
+  pipe()      { this.trigger([80,30,60]); },
+  drum(pattern) { this.trigger(pattern.split(',').map(Number)); }
+};
+
+// ──────────────────────────────────────────────
+// NAVIGATION
+// ──────────────────────────────────────────────
+const burgerBtn = document.getElementById('burgerBtn');
+const drawer = document.getElementById('drawer');
+const overlay = document.getElementById('overlay');
+
+function toggleDrawer(open) {
+  burgerBtn.classList.toggle('open', open);
+  drawer.classList.toggle('open', open);
+  overlay.classList.toggle('open', open);
+  if (open) Haptic.selection();
+}
+burgerBtn.addEventListener('click', () => toggleDrawer(!drawer.classList.contains('open')));
+overlay.addEventListener('click', () => toggleDrawer(false));
+
+function navigate(game) {
+  toggleDrawer(false);
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + game).classList.add('active');
+  document.querySelectorAll('.menu-item').forEach(m => {
+    m.classList.toggle('active', m.dataset.game === game);
+  });
+  Haptic.medium();
+  const hs = document.getElementById('headerScore');
+  hs.textContent = '';
+  if (game === 'snake') initSnake();
+  if (game === 'game2048') init2048();
+  if (game === 'flappy') initFlappy();
+}
+
+document.querySelectorAll('[data-game]').forEach(el => {
+  el.addEventListener('click', () => navigate(el.dataset.game));
+});
+
+// ──────────────────────────────────────────────
+// SNAKE GAME
+// ──────────────────────────────────────────────
+let snakeGame = null;
+
+function initSnake() {
+  if (snakeGame) { clearInterval(snakeGame.loop); }
+  const canvas = document.getElementById('snakeCanvas');
+  const wrap = canvas.parentElement;
+  const size = Math.min(wrap.clientWidth, wrap.clientHeight) - 16;
+  canvas.width = size; canvas.height = size;
+  const COLS = 20, ROWS = 20;
+  const cell = size / COLS;
+  const ctx = canvas.getContext('2d');
+  document.getElementById('snakeGameOver').classList.remove('show');
+
+  let snake = [{x:10,y:10},{x:9,y:10},{x:8,y:10}];
+  let dir = {x:1,y:0}, nextDir = {x:1,y:0};
+  let food = spawnFood();
+  let score = 0;
+  let dead = false;
+
+  function spawnFood() {
+    let f;
+    do { f = {x:Math.floor(Math.random()*COLS), y:Math.floor(Math.random()*ROWS)}; }
+    while (snake.some(s=>s.x===f.x&&s.y===f.y));
+    return f;
+  }
+
+  function draw() {
+    ctx.fillStyle = '#111118'; ctx.fillRect(0,0,size,size);
+    // grid dots
+    ctx.fillStyle = 'rgba(255,255,255,0.04)';
+    for(let x=0;x<COLS;x++) for(let y=0;y<ROWS;y++) {
+      ctx.fillRect(x*cell+cell/2-1,y*cell+cell/2-1,2,2);
+    }
+    // food
+    const fc = food.x*cell, fr = food.y*cell;
+    ctx.fillStyle = '#fc5c7d';
+    ctx.beginPath();
+    ctx.arc(fc+cell/2,fr+cell/2,cell*0.38,0,Math.PI*2);
+    ctx.fill();
+    ctx.shadowColor='#fc5c7d'; ctx.shadowBlur=8;
+    ctx.fill(); ctx.shadowBlur=0;
+
+    // snake
+    snake.forEach((seg,i) => {
+      const t = 1 - i/snake.length;
+      ctx.fillStyle = i===0 ? '#7c5cfc' : `rgba(124,92,252,${0.2+t*0.6})`;
+      const r = cell*0.42;
+      ctx.beginPath();
+      ctx.roundRect(seg.x*cell+2,seg.y*cell+2,cell-4,cell-4,4);
+      ctx.fill();
+    });
+    // eyes on head
+    const h = snake[0];
+    ctx.fillStyle = '#fff';
+    const ex = h.x*cell+cell/2 + dir.x*3, ey = h.y*cell+cell/2 + dir.y*3;
+    const ox = dir.y*4, oy = dir.x*4;
+    ctx.beginPath(); ctx.arc(ex+ox, ey-oy, 3, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(ex-ox, ey+oy, 3, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#111';
+    ctx.beginPath(); ctx.arc(ex+ox+dir.x, ey-oy+dir.y, 1.5, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(ex-ox+dir.x, ey+oy+dir.y, 1.5, 0, Math.PI*2); ctx.fill();
+  }
+
+  function step() {
+    dir = nextDir;
+    const head = {x:(snake[0].x+dir.x+COLS)%COLS, y:(snake[0].y+dir.y+ROWS)%ROWS};
+    if (snake.some(s=>s.x===head.x&&s.y===head.y)) {
+      dead=true; clearInterval(snakeGame.loop);
+      Haptic.error();
+      document.getElementById('snakeGameOver').classList.add('show');
+      document.getElementById('snakeGoScore').textContent = `Score: ${score}`;
+      return;
+    }
+    snake.unshift(head);
+    if (head.x===food.x&&head.y===food.y) {
+      score += 10; food = spawnFood();
+      Haptic.eat();
+      document.getElementById('snakeScore').textContent = score;
+    } else { snake.pop(); }
+    draw();
+  }
+
+  draw();
+  const loop = setInterval(step, 150);
+  snakeGame = {loop, setDir: (d) => {
+    if (d.x !== -dir.x || snake.length===1) if (d.y !== -dir.y || snake.length===1) nextDir = d;
+  }};
+}
+
+// Snake controls
+document.getElementById('dUp').addEventListener('click',    ()=>{ Haptic.selection(); snakeGame?.setDir({x:0,y:-1}); });
+document.getElementById('dDown').addEventListener('click',  ()=>{ Haptic.selection(); snakeGame?.setDir({x:0,y:1}); });
+document.getElementById('dLeft').addEventListener('click',  ()=>{ Haptic.selection(); snakeGame?.setDir({x:-1,y:0}); });
+document.getElementById('dRight').addEventListener('click', ()=>{ Haptic.selection(); snakeGame?.setDir({x:1,y:0}); });
+document.getElementById('snakeRestart').addEventListener('click', ()=>{ Haptic.medium(); initSnake(); });
+document.getElementById('snakeGoBtn').addEventListener('click', ()=>{ Haptic.medium(); initSnake(); });
+
+document.addEventListener('keydown', e => {
+  const map = {'ArrowUp':{x:0,y:-1},'ArrowDown':{x:0,y:1},'ArrowLeft':{x:-1,y:0},'ArrowRight':{x:1,y:0}};
+  if (map[e.key]) { e.preventDefault(); snakeGame?.setDir(map[e.key]); }
+});
+
+// Swipe for snake
+let touchStart = null;
+document.getElementById('snakeCanvas').addEventListener('touchstart', e => { touchStart = e.touches[0]; }, {passive:true});
+document.getElementById('snakeCanvas').addEventListener('touchend', e => {
+  if (!touchStart) return;
+  const dx = e.changedTouches[0].clientX - touchStart.clientX;
+  const dy = e.changedTouches[0].clientY - touchStart.clientY;
+  if (Math.abs(dx)>Math.abs(dy)) snakeGame?.setDir({x:dx>0?1:-1,y:0});
+  else snakeGame?.setDir({x:0,y:dy>0?1:-1});
+  touchStart = null;
+}, {passive:true});
+
+// ──────────────────────────────────────────────
+// 2048 GAME
+// ──────────────────────────────────────────────
+let g2048 = null;
+
+const TILE_COLORS = {
+  0:    ['#1a1a25','#555'],
+  2:    ['#2d2540','#c8b8ff'],
+  4:    ['#352840','#d8b8ff'],
+  8:    ['#3d2435','#ff9eb5'],
+  16:   ['#4a2430','#ff7a98'],
+  32:   ['#3a2a40','#b89aff'],
+  64:   ['#2a3040','#7ab8ff'],
+  128:  ['#2a3830','#7affc8'],
+  256:  ['#303820','#c8ff7a'],
+  512:  ['#382820','#ffb87a'],
+  1024: ['#3a2020','#ff8a8a'],
+  2048: ['#404020','#ffff7a'],
+};
+
+function init2048() {
+  const grid = [[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];
+  let score = 0;
+  document.getElementById('score2048').textContent = '0';
+  document.getElementById('g2048GameOver').classList.remove('show');
+
+  function addRandom() {
+    const empty = [];
+    for(let r=0;r<4;r++) for(let c=0;c<4;c++) if(!grid[r][c]) empty.push([r,c]);
+    if (!empty.length) return;
+    const [r,c] = empty[Math.floor(Math.random()*empty.length)];
+    grid[r][c] = Math.random()<0.9?2:4;
+  }
+
+  function render() {
+    const g = document.getElementById('grid-2048');
+    g.innerHTML = '';
+    for(let r=0;r<4;r++) for(let c=0;c<4;c++) {
+      const v = grid[r][c];
+      const [bg, color] = TILE_COLORS[v] || ['#303050','#fff'];
+      const fs = v>=1024?14:v>=256?16:v>=64?18:20;
+      const tile = document.createElement('div');
+      tile.className = 'tile';
+      tile.style.cssText = `background:${bg};color:${color};font-size:${fs}px;`;
+      tile.textContent = v||'';
+      g.appendChild(tile);
+    }
+  }
+
+  function slide(row) {
+    let r = row.filter(x=>x), merged = false, pts = 0;
+    for(let i=0;i<r.length-1;i++) {
+      if(!merged && r[i]===r[i+1]) { r[i]*=2; pts+=r[i]; r.splice(i+1,1); merged=true; }
+      else merged=false;
+    }
+    while(r.length<4) r.push(0);
+    return {row:r, pts};
+  }
+
+  function move(dir) {
+    let changed=false, totalPts=0, gotMerge=false;
+    const orig = grid.map(r=>[...r]);
+
+    for(let r=0;r<4;r++) {
+      let row;
+      if(dir==='left')  row=grid[r];
+      if(dir==='right') row=[...grid[r]].reverse();
+      if(dir==='up')    row=[grid[0][r],grid[1][r],grid[2][r],grid[3][r]];
+      if(dir==='down')  row=[grid[3][r],grid[2][r],grid[1][r],grid[0][r]];
+      const {row:slid, pts} = slide(row);
+      if(pts>0) gotMerge=true;
+      totalPts+=pts;
+      if(dir==='left')  grid[r]=slid;
+      if(dir==='right') grid[r]=slid.reverse();
+      if(dir==='up')    { grid[0][r]=slid[0];grid[1][r]=slid[1];grid[2][r]=slid[2];grid[3][r]=slid[3]; }
+      if(dir==='down')  { grid[3][r]=slid[0];grid[2][r]=slid[1];grid[1][r]=slid[2];grid[0][r]=slid[3]; }
+    }
+    for(let r=0;r<4;r++) for(let c=0;c<4;c++) if(grid[r][c]!==orig[r][c]) changed=true;
+    if (changed) {
+      score+=totalPts;
+      addRandom();
+      document.getElementById('score2048').textContent=score;
+      render();
+      if (gotMerge) Haptic.merge(); else Haptic.selection();
+      if (grid.some(r=>r.includes(2048))) {
+        setTimeout(()=>{ Haptic.success(); document.getElementById('g2048GoTitle').textContent='YOU WIN! 🎉'; document.getElementById('g2048GoScore').textContent=`Score: ${score}`; document.getElementById('g2048GameOver').classList.add('show'); },200);
+      }
+      checkLose();
+    }
+  }
+
+  function checkLose() {
+    for(let r=0;r<4;r++) for(let c=0;c<4;c++) {
+      if(!grid[r][c]) return;
+      if(r<3&&grid[r][c]===grid[r+1][c]) return;
+      if(c<3&&grid[r][c]===grid[r][c+1]) return;
+    }
+    Haptic.error();
+    document.getElementById('g2048GoTitle').textContent='GAME OVER';
+    document.getElementById('g2048GoScore').textContent=`Score: ${score}`;
+    document.getElementById('g2048GameOver').classList.add('show');
+  }
+
+  addRandom(); addRandom(); render();
+  g2048 = {move};
+
+  // Touch swipe
+  let ts2=null;
+  const g = document.getElementById('grid-2048');
+  g.addEventListener('touchstart', e=>{ts2=e.touches[0];},{passive:true});
+  g.addEventListener('touchend', e=>{
+    if(!ts2)return;
+    const dx=e.changedTouches[0].clientX-ts2.clientX, dy=e.changedTouches[0].clientY-ts2.clientY;
+    if(Math.abs(dx)>Math.abs(dy)) move(dx>0?'right':'left');
+    else move(dy>0?'down':'up');
+    ts2=null;
+  },{passive:true});
+}
+
+document.getElementById('d2Up').addEventListener('click',    ()=>g2048?.move('up'));
+document.getElementById('d2Down').addEventListener('click',  ()=>g2048?.move('down'));
+document.getElementById('d2Left').addEventListener('click',  ()=>g2048?.move('left'));
+document.getElementById('d2Right').addEventListener('click', ()=>g2048?.move('right'));
+document.getElementById('restart2048').addEventListener('click', ()=>{ Haptic.medium(); init2048(); });
+document.getElementById('g2048GoBtn').addEventListener('click', ()=>{ Haptic.medium(); init2048(); });
+
+// ──────────────────────────────────────────────
+// FLAPPY BIRD
+// ──────────────────────────────────────────────
+let flappyGame = null;
+
+function initFlappy() {
+  if (flappyGame) cancelAnimationFrame(flappyGame.raf);
+  const canvas = document.getElementById('flappyCanvas');
+  const wrap = document.getElementById('flappyTap');
+  const W = wrap.clientWidth - 16;
+  const H = wrap.clientHeight - 16;
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  document.getElementById('flappyGameOver').classList.remove('show');
+  document.getElementById('flappyHint').style.display = 'block';
+
+  const BIRD_X = W*0.25;
+  const GAP = H * 0.28;
+  const PIPE_W = 44;
+  const GRAVITY = 0.45;
+  const JUMP = -8;
+  const PIPE_SPEED = 2.5;
+
+  let bird = {y: H/2, vy: 0, r: 14};
+  let pipes = [];
+  let score = 0;
+  let started = false, dead = false;
+  let raf;
+
+  function addPipe() {
+    const minTop = H*0.15, maxTop = H*0.6;
+    const top = minTop + Math.random()*(maxTop-minTop);
+    pipes.push({x: W+10, top, bottom: top+GAP, scored:false});
+  }
+
+  function jump() {
+    if (dead) return;
+    if (!started) { started=true; document.getElementById('flappyHint').style.display='none'; addPipe(); }
+    bird.vy = JUMP;
+    Haptic.flap();
+  }
+
+  function drawBird(y) {
+    ctx.save();
+    ctx.translate(BIRD_X, y);
+    const tilt = Math.max(-30, Math.min(40, bird.vy*3));
+    ctx.rotate(tilt*Math.PI/180);
+    // body
+    ctx.fillStyle = '#fcc85c';
+    ctx.beginPath();
+    ctx.ellipse(0,0,bird.r,bird.r*0.85,0,0,Math.PI*2);
+    ctx.fill();
+    // wing
+    ctx.fillStyle = '#fa9f2a';
+    ctx.beginPath();
+    ctx.ellipse(-4, 4, 8, 5, -0.3, 0, Math.PI*2);
+    ctx.fill();
+    // eye
+    ctx.fillStyle='#fff';
+    ctx.beginPath(); ctx.arc(6,-4,5,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#222';
+    ctx.beginPath(); ctx.arc(7,-4,2.5,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#fff';
+    ctx.beginPath(); ctx.arc(7.5,-4.5,1,0,Math.PI*2); ctx.fill();
+    // beak
+    ctx.fillStyle='#f06020';
+    ctx.beginPath();
+    ctx.moveTo(bird.r,0); ctx.lineTo(bird.r+8,2); ctx.lineTo(bird.r,4); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawPipe(p) {
+    const grad = ctx.createLinearGradient(p.x,0,p.x+PIPE_W,0);
+    grad.addColorStop(0,'#3a3a5c'); grad.addColorStop(1,'#5c5c9a');
+    ctx.fillStyle = grad;
+    // top
+    ctx.beginPath();
+    ctx.roundRect(p.x,-4,PIPE_W,p.top,6);
+    ctx.fill();
+    ctx.fillStyle='#7070cc';
+    ctx.fillRect(p.x-4,p.top-18,PIPE_W+8,18);
+    ctx.beginPath(); ctx.roundRect(p.x-4,p.top-18,PIPE_W+8,18,4); ctx.fill();
+    // bottom
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.roundRect(p.x,p.bottom,PIPE_W,H-p.bottom+4,6);
+    ctx.fill();
+    ctx.fillStyle='#7070cc';
+    ctx.beginPath(); ctx.roundRect(p.x-4,p.bottom,PIPE_W+8,18,4); ctx.fill();
+  }
+
+  let frameCount = 0;
+  function loop() {
+    ctx.fillStyle='#0a0a1a'; ctx.fillRect(0,0,W,H);
+    // bg stars
+    ctx.fillStyle='rgba(255,255,255,0.3)';
+    for(let i=0;i<30;i++){
+      const sx=(i*137+frameCount*0.3)%W, sy=(i*97)%H;
+      ctx.fillRect(sx,sy,1,1);
+    }
+    frameCount++;
+
+    if (started && !dead) {
+      bird.vy += GRAVITY;
+      bird.y += bird.vy;
+
+      // add pipes
+      if (pipes.length === 0 || pipes[pipes.length-1].x < W*0.55) addPipe();
+      pipes.forEach(p=>p.x-=PIPE_SPEED);
+      pipes = pipes.filter(p=>p.x>-PIPE_W-20);
+
+      // score
+      pipes.forEach(p=>{
+        if (!p.scored && p.x+PIPE_W < BIRD_X) {
+          p.scored=true; score++;
+          document.getElementById('flappyScore').textContent=score;
+          Haptic.pipe();
+        }
+      });
+
+      // collision
+      const bx=BIRD_X, by=bird.y, br=bird.r*0.8;
+      if (by-br<=0 || by+br>=H) {
+        dead=true; Haptic.error();
+        document.getElementById('flappyGoScore').textContent=`Score: ${score}`;
+        document.getElementById('flappyGameOver').classList.add('show');
+      }
+      pipes.forEach(p=>{
+        if (bx+br>p.x && bx-br<p.x+PIPE_W) {
+          if (by-br<p.top || by+br>p.bottom) {
+            dead=true; Haptic.error();
+            document.getElementById('flappyGoScore').textContent=`Score: ${score}`;
+            document.getElementById('flappyGameOver').classList.add('show');
+          }
+        }
+      });
+    }
+
+    pipes.forEach(drawPipe);
+    drawBird(bird.y);
+
+    raf = requestAnimationFrame(loop);
+  }
+  raf = requestAnimationFrame(loop);
+  flappyGame = {raf, jump};
+}
+
+document.getElementById('flappyTap').addEventListener('click', ()=>flappyGame?.jump());
+document.getElementById('flappyTap').addEventListener('touchstart', e=>{e.preventDefault(); flappyGame?.jump();},{passive:false});
+document.getElementById('flappyRestart').addEventListener('click', e=>{e.stopPropagation(); Haptic.medium(); initFlappy();});
+document.getElementById('flappyGoBtn').addEventListener('click', e=>{e.stopPropagation(); Haptic.medium(); initFlappy();});
+
+// ──────────────────────────────────────────────
+// HAPTIC DRUMS
+// ──────────────────────────────────────────────
+let drumsHits = 0;
+let bpm = 120;
+
+document.querySelectorAll('.drum-pad').forEach(pad => {
+  function hit() {
+    const vib = pad.dataset.vib;
+    Haptic.drum(vib);
+    pad.classList.add('hit');
+    setTimeout(()=>pad.classList.remove('hit'), 300);
+    drumsHits++;
+    document.getElementById('drumsHits').textContent = `${drumsHits} hits`;
+  }
+  pad.addEventListener('click', hit);
+  pad.addEventListener('touchstart', e=>{e.preventDefault(); hit();},{passive:false});
+});
+
+document.getElementById('bpmDown').addEventListener('click',()=>{
+  if(bpm>60){bpm-=5; document.getElementById('bpmVal').textContent=bpm; Haptic.selection();}
+});
+document.getElementById('bpmUp').addEventListener('click',()=>{
+  if(bpm<200){bpm+=5; document.getElementById('bpmVal').textContent=bpm; Haptic.selection();}
+});
+
+// ──────────────────────────────────────────────
+// KEYBOARD for 2048
+// ──────────────────────────────────────────────
+document.addEventListener('keydown', e=>{
+  if (!document.getElementById('screen-game2048').classList.contains('active')) return;
+  const map = {'ArrowUp':'up','ArrowDown':'down','ArrowLeft':'left','ArrowRight':'right'};
+  if (map[e.key]) { e.preventDefault(); g2048?.move(map[e.key]); }
+});
+
+// ──────────────────────────────────────────────
+// TELEGRAM MINI APP INTEGRATION
+// ──────────────────────────────────────────────
+if (window.Telegram?.WebApp) {
+  const tg = window.Telegram.WebApp;
+  tg.ready();
+  tg.expand();
+  tg.setHeaderColor('#0a0a0f');
+  tg.setBackgroundColor('#0a0a0f');
+}
+</script>
+</body>
+</html>
